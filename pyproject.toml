@@ -1,0 +1,3 @@
+
+[tool.vercel]
+entrypoint = "oaktrek_v2.wsgi:application"
