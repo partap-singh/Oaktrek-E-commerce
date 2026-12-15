@@ -1,8 +1,8 @@
+
 {% extends "base.html" %}
 
 {% block style_block %}
 <style>
-    /* Chat Container */
     .chat-container {
         max-width: 800px;
         margin: 2rem auto;
@@ -18,7 +18,6 @@
         position: relative;
     }
 
-    /* Chat Header */
     .chat-header {
         padding: 1.25rem 1.5rem;
         background-color: #1C2327;
@@ -35,7 +34,6 @@
         font-weight: 500;
     }
 
-    /* Chat Messages Area */
     .chat-messages {
         flex: 1;
         overflow-y: auto;
@@ -58,7 +56,6 @@
         background-color: transparent;
     }
 
-    /* Message Bubbles */
     .message {
         padding: 1rem 1.25rem;
         margin-bottom: 1rem;
@@ -95,7 +92,6 @@
         text-align: right;
     }
 
-    /* Chat Form */
     .chat-form-container {
         padding: 1rem 1.5rem;
         background-color: white;
@@ -147,7 +143,6 @@
         transform: translateY(0);
     }
 
-    /* Loading Animation */
     .loading {
         display: flex;
         align-items: center;
@@ -197,7 +192,6 @@
         }
     }
 
-    /* Welcome Message Animation */
     .message.bot.welcome {
         animation: fadeIn 0.5s ease-out;
     }
@@ -213,7 +207,6 @@
         }
     }
 
-    /* Responsive Design */
     @media (max-width: 768px) {
         .chat-container {
             margin: 1rem;
@@ -239,7 +232,7 @@
         <h2>OakTrek Assistant</h2>
         <div class="chat-status">Online</div>
     </div>
-    
+
     <div class="chat-messages" id="chat-box">
         {% if not request.user.chat_messages.exists %}
         <div class="message bot welcome">
@@ -250,13 +243,13 @@
             <div class="message {% if msg.is_bot %}bot{% else %}user{% endif %}">
                 {{ msg.message|linebreaks }}
                 <div class="message-time">
-                    {% if msg.is_bot %}Assistant{% else %}You{% endif %}
+                    {% if msg.is_bot %}OakTrek Assistant{% else %}You{% endif %}
                 </div>
             </div>
             {% endfor %}
         {% endif %}
     </div>
-    
+
     <div class="chat-form-container">
         <form id="chat-form" class="chat-form" method="post" action="{% url 'send_message' %}">
             {% csrf_token %}
@@ -266,113 +259,127 @@
     </div>
 </div>
 
-<!-- Move script here to ensure DOM is loaded -->
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const form = document.getElementById('chat-form');
-        const chatBox = document.getElementById('chat-box');
-        
-        if (form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                
-                const formData = new FormData(form);
-                const userMessage = formData.get('message');
-                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-                
-                // Disable form during submission
-                const submitButton = document.getElementById('send-button');
-                const inputField = form.querySelector('input[name="message"]');
-                submitButton.disabled = true;
-                inputField.disabled = true;
-                
-                // Get current time for message timestamp
-                const now = new Date();
-                const timeStr = now.getHours().toString().padStart(2, '0') + ':' + 
-                                now.getMinutes().toString().padStart(2, '0');
-                
-                // Add user message immediately
-                chatBox.innerHTML += `
-                    <div class="message user">
-                        ${userMessage}
-                        <div class="message-time">You · ${timeStr}</div>
-                    </div>
-                `;
-                
-                // Add loading indicator with animation
-                const loadingId = 'loading-' + Date.now();
-                chatBox.innerHTML += `
-                    <div class="loading" id="${loadingId}">
-                        Thinking
-                        <div class="loading-dots">
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                        </div>
-                    </div>
-                `;
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('chat-form');
+    const chatBox = document.getElementById('chat-box');
+
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(form);
+            const userMessage = formData.get('message');
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            const submitButton = document.getElementById('send-button');
+            const inputField = form.querySelector('input[name="message"]');
+
+            submitButton.disabled = true;
+            inputField.disabled = true;
+
+            const now = new Date();
+            const timeStr = now.getHours().toString().padStart(2, '0') + ':' +
+                            now.getMinutes().toString().padStart(2, '0');
+
+            // Add user message
+            const userBubble = document.createElement('div');
+            userBubble.className = 'message user';
+
+            const userText = document.createElement('div');
+            userText.textContent = userMessage;
+            userBubble.appendChild(userText);
+
+            const userTime = document.createElement('div');
+            userTime.className = 'message-time';
+            userTime.textContent = 'You · ' + timeStr;
+            userBubble.appendChild(userTime);
+
+            chatBox.appendChild(userBubble);
+
+            // Loading animation
+            const loading = document.createElement('div');
+            loading.className = 'loading';
+            loading.id = 'loading-' + Date.now();
+
+            loading.innerHTML = `
+                Thinking
+                <div class="loading-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            `;
+
+            chatBox.appendChild(loading);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': csrfToken
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                loading.remove();
+
+                const responseTime = new Date();
+                const responseTimeStr =
+                    responseTime.getHours().toString().padStart(2, '0') + ':' +
+                    responseTime.getMinutes().toString().padStart(2, '0');
+
+                const botBubble = document.createElement('div');
+                botBubble.className = 'message bot';
+
+                const botText = document.createElement('div');
+                botText.textContent = data.response;
+                botBubble.appendChild(botText);
+
+                const botTime = document.createElement('div');
+                botTime.className = 'message-time';
+                botTime.textContent = 'OakTrek Assistant · ' + responseTimeStr;
+                botBubble.appendChild(botTime);
+
+                chatBox.appendChild(botBubble);
+
+                form.reset();
                 chatBox.scrollTop = chatBox.scrollHeight;
-                
-                fetch(form.action, {
-                    method: 'POST',
-                    body: formData,
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRFToken': csrfToken
-                    }
-                })
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    // Remove loading indicator
-                    document.getElementById(loadingId).remove();
-                    
-                    // Get updated time for bot response
-                    const responseTime = new Date();
-                    const responseTimeStr = responseTime.getHours().toString().padStart(2, '0') + ':' + 
-                                           responseTime.getMinutes().toString().padStart(2, '0');
-                    
-                    // Add bot response
-                    chatBox.innerHTML += `
-                        <div class="message bot">
-                            ${data.response}
-                            <div class="message-time">Divyansh.OakTrek.AI · ${responseTimeStr}</div>
-                        </div>
-                    `;
-                    form.reset();
-                    chatBox.scrollTop = chatBox.scrollHeight;
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    // Remove loading indicator
-                    document.getElementById(loadingId).remove();
-                    
-                    // Add error message
-                    chatBox.innerHTML += `
-                        <div class="message bot">
-                            Sorry, I encountered an error. Please try again later.
-                            <div class="message-time">System</div>
-                        </div>
-                    `;
-                    chatBox.scrollTop = chatBox.scrollHeight;
-                })
-                .finally(() => {
-                    // Re-enable form
-                    submitButton.disabled = false;
-                    inputField.disabled = false;
-                    inputField.focus();
-                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                loading.remove();
+
+                const errorBubble = document.createElement('div');
+                errorBubble.className = 'message bot';
+                errorBubble.textContent = 'Sorry, I encountered an error. Please try again later.';
+
+                const errorTime = document.createElement('div');
+                errorTime.className = 'message-time';
+                errorTime.textContent = 'System';
+
+                errorBubble.appendChild(errorTime);
+                chatBox.appendChild(errorBubble);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            })
+            .finally(() => {
+                submitButton.disabled = false;
+                inputField.disabled = false;
+                inputField.focus();
             });
-        } else {
-            console.error('Chat form not found!');
-        }
-        
-        // Scroll to bottom on load
-        chatBox.scrollTop = chatBox.scrollHeight;
-    });
+        });
+    } else {
+        console.error('Chat form not found!');
+    }
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+});
 </script>
 {% endblock %}
